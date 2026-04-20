@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPACE VIP</title>
+
+<style>
+body{margin:0;background:black;color:white;font-family:Arial;text-align:center;}
+.screen{display:none;height:100vh;}
+.active{display:block;}
+button{padding:10px;margin:10px;border-radius:10px}
+
+/* GAME */
+#game{
+    position:relative;
+    width:100%;
+    height:100vh;
+    overflow:hidden;
+    background: radial-gradient(circle,#0a0a2a,#000);
+}
+
+/* player enemy */
+#player{position:absolute;bottom:20px;font-size:40px;}
+.enemy{position:absolute;font-size:35px;}
+.bullet{position:absolute;width:5px;height:20px;background:yellow}
+
+/* UI */
+#score{position:absolute;top:10px;left:10px}
+#exitBtn{position:absolute;top:10px;right:10px;background:red;color:white}
+
+/* SKILL */
+#skillBtn{
+    position:absolute;
+    bottom:140px;
+    right:20px;
+    width:70px;
+    height:70px;
+    border-radius:50%;
+    background:red;
+    color:white;
+}
+
+/* CONTROL CENTER FIX */
+.controls{
+    position:absolute;
+    bottom:30px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    gap:40px;
+}
+
+/* nút auto scale */
+.btn{
+    width:15vw;
+    height:15vw;
+    max-width:100px;
+    max-height:100px;
+
+    border-radius:50%;
+    background:rgba(255,255,255,0.2);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    font-size:6vw;
+}
+
+/* bấm */
+.btn:active{
+    background:rgba(0,255,0,0.5);
+    transform:scale(0.9);
+}
+</style>
+</head>
+
+<body>
+
+<!-- MENU -->
+<div id="menu" class="screen active">
+<h1>🚀 SPACE VIP 🚀</h1>
+<p>Xu: <span id="coin">0</span></p>
+<button onclick="startGame()">Chơi</button>
+<button onclick="openShop()">Shop</button>
+<button onclick="openMission()">Nhiệm vụ</button>
+</div>
+
+<!-- SHOP -->
+<div id="shop" class="screen">
+<h1>🛒 SHOP</h1>
+<p>Xu: <span id="coin2">0</span></p>
+<button onclick="buySkin('🛸')">🛸 Free</button>
+<button onclick="buySkin('👽')">👽 100 xu</button>
+<button onclick="buySkill()">💥 Skill 200 xu</button>
+<br><button onclick="backMenu()">⬅</button>
+</div>
+
+<!-- MISSION -->
+<div id="mission" class="screen">
+<h1>🎯 NHIỆM VỤ</h1>
+<p>Xu: <span id="coin3">0</span></p>
+
+<button onclick="startMission(1)">20 kill = 20 xu</button><br>
+<button onclick="startMission(2)">20 kill = 50 xu</button><br>
+<button onclick="startMission(3)">50 kill = 60 xu</button><br>
+<button onclick="startMission(4)">100 kill = 200 xu</button><br>
+<button onclick="startMission(5)">🔥 HARD 70 kill = 10000 xu</button>
+
+<br><button onclick="backMenu()">⬅</button>
+</div>
+
+<!-- GAME -->
+<div id="gameScreen" class="screen">
+<div id="game"></div>
+</div>
+
+<script>
+let coin=parseInt(localStorage.getItem("coin"))||0;
+let skin=localStorage.getItem("skin")||"🛸";
+let hasSkill=localStorage.getItem("skill")==="true";
+
+let missionMode=0, missionKill=0;
+let loops=[];
+
+/* UI */
+let coinEl=document.getElementById("coin");
+let coin2=document.getElementById("coin2");
+let coin3=document.getElementById("coin3");
+
+function updateUI(){
+    coinEl.innerText=coin;
+    coin2.innerText=coin;
+    coin3.innerText=coin;
+}
+
+/* màn */
+function show(s){
+    document.querySelectorAll(".screen").forEach(e=>e.classList.remove("active"));
+    document.getElementById(s).classList.add("active");
+    updateUI();
+}
+
+/* menu */
+function startGame(){show("gameScreen");initGame();}
+function openShop(){show("shop");}
+function openMission(){show("mission");}
+function backMenu(){stopGame();show("menu");}
+
+/* save */
+function save(){localStorage.setItem("coin",coin);}
+
+/* shop */
+function buySkin(s){
+    if(s=="👽"&&coin<100)return alert("Thiếu xu");
+    skin=s;localStorage.setItem("skin",s);
+}
+function buySkill(){
+    if(coin<200)return alert("Thiếu xu");
+    coin-=200;hasSkill=true;
+    localStorage.setItem("skill",true);
+    save();updateUI();
+}
+
+/* mission */
+function startMission(id){
+    missionMode=id;missionKill=0;
+    startGame();
+}
+function checkMission(){
+    let r=0;
+    if(missionMode==1&&missionKill>=20)r=20;
+    if(missionMode==2&&missionKill>=20)r=50;
+    if(missionMode==3&&missionKill>=50)r=60;
+    if(missionMode==4&&missionKill>=100)r=200;
+    if(missionMode==5&&missionKill>=70)r=10000;
+
+    if(r>0){
+        coin+=r;save();
+        alert("Xong nhiệm vụ +" + r);
+        backMenu();
+    }
+}
+
+/* stop */
+function stopGame(){
+    loops.forEach(l=>clearInterval(l));
+    loops=[];
+}
+
+/* GAME */
+function initGame(){
+
+let game=document.getElementById("game");
+
+/* reset sạch */
+game.innerHTML=`
+<div id="player"></div>
+<div id="score">0</div>
+<button id="exitBtn">OUT</button>
+<button id="skillBtn">💥</button>
+
+<div class="controls">
+<div class="btn" id="left">◀</div>
+<div class="btn" id="right">▶</div>
+</div>
+`;
+
+let player=document.getElementById("player");
+let scoreText=document.getElementById("score");
+
+player.innerHTML=skin;
+
+let playerX=window.innerWidth/2-20;
+let bullets=[],enemies=[];
+let score=0;
+
+let moveL=false,moveR=false;
+
+/* control */
+left.ontouchstart=()=>moveL=true;
+left.ontouchend=()=>moveL=false;
+right.ontouchstart=()=>moveR=true;
+right.ontouchend=()=>moveR=false;
+
+left.onmousedown=()=>moveL=true;
+left.onmouseup=()=>moveL=false;
+right.onmousedown=()=>moveR=true;
+right.onmouseup=()=>moveR=false;
+
+/* exit */
+exitBtn.onclick=()=>{stopGame();show("menu");};
+
+/* skill */
+skillBtn.style.display=hasSkill?"block":"none";
+
+skillBtn.onclick=()=>{
+    if(!hasSkill)return;
+    for(let i=0;i<10;i++){
+        shoot(player.offsetLeft+i*5);
+    }
+};
+
+/* shoot */
+function shoot(xPos=null){
+    let b=document.createElement("div");
+    b.className="bullet";
+
+    let x=xPos!==null?xPos:player.offsetLeft+player.offsetWidth/2-2;
+
+    b.style.left=x+"px";
+    b.style.top=(player.offsetTop-20)+"px";
+
+    game.appendChild(b);
+    bullets.push(b);
+}
+
+/* enemy */
+function createEnemy(){
+    let e=document.createElement("div");
+    e.className="enemy";
+    e.innerHTML="🚀";
+
+    let x;
+    do{
+        x=Math.random()*(window.innerWidth-50);
+    }while(Math.abs(x-player.offsetLeft)<100);
+
+    e.style.left=x+"px";
+    e.style.top="0px";
+
+    game.appendChild(e);
+    enemies.push(e);
+}
+
+/* update */
+function update(){
+if(moveL)playerX-=6;
+if(moveR)playerX+=6;
+player.style.left=playerX+"px";
+
+/* bullets */
+bullets.forEach((b,i)=>{
+    b.style.top=(b.offsetTop-10)+"px";
+    if(b.offsetTop<0){b.remove();bullets.splice(i,1);}
+});
+
+/* enemies */
+enemies.forEach((e,i)=>{
+    let speed=(missionMode==5)?8:4;
+    e.style.top=(e.offsetTop+speed)+"px";
+
+    bullets.forEach((b,bi)=>{
+        if(Math.abs(b.offsetLeft-e.offsetLeft)<30 &&
+           Math.abs(b.offsetTop-e.offsetTop)<30){
+            e.remove();b.remove();
+            enemies.splice(i,1);
+            bullets.splice(bi,1);
+            coin+=10;save();
+            missionKill++;checkMission();
+        }
+    });
+
+    if(Math.abs(player.offsetLeft-e.offsetLeft)<40 &&
+       Math.abs(player.offsetTop-e.offsetTop)<40){
+        alert("Thua!");
+        backMenu();
+    }
+});
+
+score++;
+scoreText.innerText=score;
+}
+
+/* loop */
+loops.push(setInterval(update,20));
+loops.push(setInterval(createEnemy,1000));
+loops.push(setInterval(()=>shoot(),500));
+}
+</script>
+
+</body>
+</html>
